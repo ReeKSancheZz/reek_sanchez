@@ -1,76 +1,280 @@
-# G2Ray
+# Dead Space 2 Multiplayer Server
 
-> Only works in places where you can open GitHub Codespaces
+An open-source server emulator for Dead Space 2 (PC, 2011) multiplayer, implementing EA's proprietary Blaze protocol.
 
-## ⚠️ Important Notice
+> **Project Goal**: Restore online multiplayer functionality for Dead Space 2 after EA's official servers were shut down.
 
-**Please read this before using this project:**
+## 🎮 Features
 
-This project creates and runs a V2Ray proxy server. While the intention is for legitimate use, **we strongly recommend using a separate GitHub account (not your main account) when forking and running this project**, as GitHub may restrict accounts that violate its terms of service.
+- **Full Blaze Protocol** - Custom C++ implementation of EA's BlazeSDK server
+- **TDF Encoding** - Complete Tag Data Format encoder/decoder
+- **SSL/TLS Support** - Secure connections matching original infrastructure  
+- **Multiple Server Components**:
+  - Redirector Server (port 42127) - Initial connection routing
+  - Blaze Server (port 10041) - Authentication, matchmaking, game sessions
+  - QoS Server (port 17502) - Network quality detection
 
-## Overview
+### Implementation Status
 
-G2Ray is an automated setup for running a VLESS proxy through GitHub Codespaces. It provides a quick way to set up your own proxy server for accessing content from restricted regions.
+| Component | Status | Notes |
+|-----------|--------|-------|
+| Redirector | ✅ Complete | Server instance routing |
+| Authentication | ✅ Complete | Login, silent login, Origin login |
+| Util | ✅ Complete | Pre/post auth, client config |
+| GameManager | 🔄 In Progress | Create/join/list games |
+| Matchmaking | 🔄 In Progress | Queue-based matching |
+| Association | ⏳ Planned | Friends lists |
+| Stats | ⏳ Planned | Leaderboards |
 
-## Setup
+---
 
-1. **Create or use a secondary GitHub account** (highly recommended)
-2. Fork the repository to your account
-3. Click the green **"Code"** button above
-4. Go to the **"Codespaces"** tab
-5. Click **"Create codespace on main"**
-6. Wait for the setup to complete (usually 2-5 minutes)
+## 🚀 Quick Start
 
-## How to Use
+### Prerequisites
 
-1. **Wait for Codespace initialization** - The setup process takes a few minutes. All dependencies and configurations will be installed automatically.
+- **C++ Compiler**: GCC 8+ or Clang 7+ (C++17 support)
+- **CMake**: 3.16+
+- **Perl**: Required for OpenSSL build
+- **Dead Space 2**: Steam or Origin version
 
-2. **Get your VLESS link** - Once ready, your VLESS proxy link will be printed directly in the terminal
+> **Note**: OpenSSL 1.1.1 is automatically downloaded and built during the CMake process. This bundled version provides native TLS 1.0 support required for Dead Space 2 (2011) compatibility.
 
-   ![Terminal Screenshot](./docs/screenshot.png)
+### Building
 
-3. **Import the link** - Copy the generated VLESS link and import it into:
-   - V2RayNG (Android)
-   - Clash Meta
-   - Or any other proxy application that supports VLESS
+```bash
+# Clone the repository
+git clone https://github.com/yourname/ds2-server.git
+cd ds2-server
 
-## Important Notes
+# Initialize dependencies
+cd server
+git submodule update --init --recursive
 
-### GitHub Codespaces Quota
-- GitHub provides **120 free compute hours per month** (per core)
-- For a 2-core Codespace: 120 ÷ 2 = 60 hours/month
-- **Stop your Codespace when not in use** to preserve your hours
-- You can always restart it later when needed
+# Build (first build downloads and compiles OpenSSL 1.1.1)
+mkdir build && cd build
+cmake ..
+make -j$(nproc)
+```
 
-### Compatible Networks
-Tested on Shecan (free plan). If these IPs work for you, the proxy should be functional:
-- `63.141.252.203`
-- `50.7.5.83`
-- `94.130.50.12`
+⏱️ **First build takes ~5 minutes** due to OpenSSL compilation. Subsequent builds are fast.
 
-If these IPs don't work, try different datacenters or ISPs from your region.
+### Generating SSL Certificates
 
-### Troubleshooting
-- If the Codespace fails to start, try creating a new one
-- Check that your GitHub account has Codespaces enabled
-- Ensure you have enough compute hours remaining for the month
-- For network issues, try switching proxy protocols in your client app
+```bash
+cd server
+mkdir -p certs
 
-## Support the Project
+# Generate private key and certificate
+openssl genrsa -out certs/server.key 2048
+openssl req -new -x509 -key certs/server.key -out certs/server.crt -days 365 \
+    -subj "/CN=gosredirector.online.ea.com"
+```
 
-If you find this project useful, consider supporting its development:
+### Running the Server
 
-### Cryptocurrency Donations
-- **Bitcoin**: `bc1qdwdpeqv0l8ala8tm46rtfeghuxl70een84npj3`
-- **Ethereum**: `0x695CCF873d51E4C2dC1321b405C63BFE99c5a536`
-- **Solana**: `C2d9u9nY2hZfxsi5Fwz1o5VjGGQujWmxeqZ3upKvHBfD`
-- **TON Coin**: `UQAjStDMoMUusqRAuQGZ0Qbc2Th45yUUMdKlbhQ_6aS2TWlD`
-- [Buy me a coffee ☕](https://www.buymeacoffee.com/amiremohamadi) (donate to the main REPO, he made it happen)
+```bash
+cd server
+./build/ds2-server
+```
 
-## Disclaimer
+You should see:
+```
+[INFO] Dead Space 2 Server Emulator starting...
+[INFO] SSL configured with bundled OpenSSL 1.1.1
+[INFO] TLS versions enabled: TLS 1.0, TLS 1.1, TLS 1.2
+[INFO] Redirector listening on port 42127
+[INFO] Blaze server listening on port 10041
+[INFO] QoS server listening on port 17502
+```
 
-This tool is provided for educational and legitimate use only. Users are responsible for complying with their local laws and regulations regarding proxy usage. The author is not responsible for any misuse or legal consequences arising from the use of this tool.
+### Connecting Your Game
 
-## License
+Add these entries to your hosts file:
 
-This project is open-source. Please check the LICENSE file for details.
+**Linux/macOS**: `/etc/hosts`  
+**Windows**: `C:\Windows\System32\drivers\etc\hosts`
+
+```
+127.0.0.1 gosredirector.online.ea.com
+127.0.0.1 ds2prod.online.ea.com
+```
+
+Launch Dead Space 2 and select Multiplayer!
+
+---
+
+## 📁 Project Structure
+
+```
+ds2-server/
+├── server/                       # 🎯 Main server implementation
+│   ├── CMakeLists.txt            # Build configuration (downloads OpenSSL 1.1.1)
+│   ├── README.md                 # Server-specific documentation
+│   ├── extern/                   # Git submodule dependencies
+│   │   ├── asio/                 # Standalone networking library
+│   │   └── spdlog/               # High-performance logging
+│   ├── include/
+│   │   ├── blaze/                # Protocol implementation
+│   │   │   ├── types.hpp         # Core types and enums
+│   │   │   ├── packet.hpp        # Packet encoding/decoding
+│   │   │   ├── tdf.hpp           # Tag Data Format
+│   │   │   └── component.hpp     # Component base class
+│   │   ├── network/              # Network layer
+│   │   │   ├── ssl_server.hpp    # SSL/TLS server
+│   │   │   ├── client_connection.hpp
+│   │   │   └── qos_server.hpp    # HTTP QoS endpoints
+│   │   └── components/           # Blaze components
+│   │       ├── redirector.hpp    # Server routing
+│   │       ├── authentication.hpp
+│   │       ├── util.hpp
+│   │       └── game_manager.hpp
+│   └── src/                      # Implementation files
+│
+├── docs/                         # 📚 Protocol documentation
+│   ├── README.md                 # Documentation index
+│   └── 04-blaze-connection-analysis.md  # Connection flow analysis
+│
+├── scripts/                      # 🔧 Utility tools (Python)
+│   ├── memory_dumper.py          # Binary analysis tools
+│   └── find_process.py           # Process utilities
+│
+└── research/                     # 🔬 Reverse engineering notes
+    └── REVERSE_ENGINEERING_NOTES.md
+```
+
+---
+
+## 🔧 Configuration
+
+The server uses sensible defaults but can be configured:
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| Redirector Port | 42127 | Initial connection point |
+| Blaze Port | 10041 | Main game server |
+| QoS Port | 17502 | Network quality endpoints |
+| SSL Certs | `certs/` | Certificate directory |
+
+---
+
+## 📖 Protocol Documentation
+
+This project includes extensive reverse engineering documentation:
+
+| Document | Description |
+|----------|-------------|
+| [Blaze Connection Flow](docs/04-blaze-connection-analysis.md) | Complete connection sequence |
+| [Server Documentation](server/README.md) | Implementation details |
+| [RE Notes](REVERSE_ENGINEERING_NOTES.md) | Raw research notes |
+
+### EA Blaze Protocol Overview
+
+The Blaze protocol uses:
+- **TDF (Tag Data Format)**: Binary serialization with 3-byte compressed tags
+- **Components**: Modular RPC system (Auth, GameManager, Util, etc.)
+- **SSL/TLS**: All traffic encrypted
+- **Async messaging**: Request/response with notifications
+
+```
+Client                          Server
+  |                               |
+  |----[SSL Handshake]----------->|
+  |                               |
+  |----[preAuth request]--------->|
+  |<---[preAuth response]---------|
+  |                               |
+  |----[login request]----------->|
+  |<---[login response]-----------|
+  |                               |
+  |----[postAuth request]-------->|
+  |<---[postAuth response]--------|
+  |                               |
+  |----[Game operations...]------>|
+```
+
+---
+
+## 🔬 Research & Reverse Engineering
+
+This project was built through extensive reverse engineering of Dead Space 2's binaries.
+
+### Tools Used
+- **Ghidra** - Static analysis and decompilation
+- **x64dbg** - Dynamic analysis under Wine
+- **Custom Python scripts** - Memory dumping and binary analysis
+
+### Key Discoveries
+- 453 BlazeSDK classes identified in executable
+- 164 Blaze error codes documented  
+- Complete connection state machine mapped
+- TDF encoding scheme fully reversed
+
+### RE Documentation
+
+| Document | Description |
+|----------|-------------|
+| [Solidshield Unpacking](docs/01-solidshield-unpacking.md) | DRM layer analysis |
+| [Binary Analysis](docs/02-activation-dll-analysis.md) | Function mapping |
+| [Executable Analysis](docs/03-main-executable-analysis.md) | PE structure, classes |
+| [Blaze Protocol](docs/04-blaze-connection-analysis.md) | Network protocol |
+
+---
+
+## 🤝 Contributing
+
+Contributions welcome! Areas that need work:
+
+- [ ] Complete matchmaking queue logic
+- [ ] Stats/leaderboard component
+- [ ] Association (friends) component  
+- [ ] Game state relay between clients
+- [ ] Traffic capture for protocol accuracy
+- [ ] Persistent storage backend
+- [ ] Docker containerization
+
+### Development Setup
+
+```bash
+# Build with debug symbols
+cmake -DCMAKE_BUILD_TYPE=Debug ..
+make
+
+# Run with verbose logging
+./ds2-server --verbose
+```
+
+---
+
+## 📜 Legal
+
+This project is for **educational and preservation purposes only**.
+
+- Reverse engineering conducted for interoperability under applicable law
+- No copyrighted game assets included
+- Server implementation is clean-room based on protocol observations
+- Original game required to play
+
+**Dead Space 2** is a trademark of Electronic Arts Inc.
+
+---
+
+## 🙏 Acknowledgments
+
+- The Dead Space community for keeping the game alive
+- EA/Visceral Games for creating Dead Space 2
+- Open-source projects: Asio, spdlog, OpenSSL
+
+---
+
+## 📊 Project Stats
+
+| Metric | Value |
+|--------|-------|
+| Lines of C++ | ~3,500 |
+| Blaze components | 4 implemented |
+| Protocol commands | 15+ |
+| Documentation | ~130 KB |
+
+---
+
+*Reverse engineering analysis conducted 2024-2026*

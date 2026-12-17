@@ -1,0 +1,30 @@
+Dead Space 2 server emulator - Windows build preparation
+
+STATUS
+This package contains source-code/build changes, NOT a compiled server EXE.
+The GitHub Actions workflow is intended to produce the first Windows x64 EXE.
+The server's matchmaking/game-list implementation is still incomplete, so an
+EXE alone is not proof that two players can join a match.
+
+BUILD ON GITHUB
+1. Put this source tree in a GitHub repository.
+2. Make sure the Asio and spdlog submodules are initialized recursively.
+3. Open Actions -> Windows build -> Run workflow.
+4. If it succeeds, download the ds2-server-windows-x64 artifact.
+
+LAN CONFIGURATION
+- Bind addresses (redirector_host, blaze_host, qos_host) should remain 0.0.0.0.
+- advertised_blaze_host must be the server PC's LAN IPv4 address, e.g. 192.168.1.10.
+- The current server expects certs/server.crt and certs/server.key.
+- The game client still needs its EA server hostname redirected to the server PC.
+
+DEFAULT PORTS
+TCP 42127 - Redirector SSL
+TCP 10041 - Blaze SSL
+TCP 17502 - QoS HTTP
+
+IMPORTANT LIMITATIONS
+- OpenSSL 3 builds may compile but TLS compatibility with the old game is untested.
+- Matchmaking is a placeholder and ListGames does not yet serialize game entries.
+- Host game traffic port 3659 is a provisional value and needs verification.
+- Do not expose this experimental server to the public internet.
