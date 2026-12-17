@@ -1,4 +1,3 @@
-
 name: Build Dead Space 2 server (Windows x64)
 
 on:
@@ -16,11 +15,26 @@ jobs:
   build:
     runs-on: windows-2022
     steps:
-      - name: Checkout source and submodules
+      - name: Checkout source
         uses: actions/checkout@v4
         with:
-          submodules: recursive
           fetch-depth: 0
+
+      # The repository was uploaded through GitHub's web interface, which
+      # stores .gitmodules as a text file but does not create real gitlinks.
+      # Clone the dependencies explicitly instead of relying on submodules.
+      - name: Fetch Asio and spdlog
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path server/extern | Out-Null
+          if (Test-Path server/extern/asio) { Remove-Item server/extern/asio -Recurse -Force }
+          if (Test-Path server/extern/spdlog) { Remove-Item server/extern/spdlog -Recurse -Force }
+          git clone --depth 1 https://github.com/chriskohlhoff/asio.git server/extern/asio
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to clone Asio' }
+          git clone --depth 1 https://github.com/gabime/spdlog.git server/extern/spdlog
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to clone spdlog' }
+          if (!(Test-Path server/extern/asio/asio/include/asio.hpp)) { throw 'Asio headers were not found after cloning' }
+          if (!(Test-Path server/extern/spdlog/CMakeLists.txt)) { throw 'spdlog CMakeLists.txt was not found after cloning' }
 
       - name: Install OpenSSL
         shell: pwsh
@@ -28,9 +42,8 @@ jobs:
 
       - name: Configure CMake
         shell: pwsh
-        run: >
-          cmake -S server -B build-win
-          -A x64
+        run: >-
+          cmake -S server -B build-win -A x64
           -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
           -DVCPKG_TARGET_TRIPLET=x64-windows-static-md
           -DOPENSSL_USE_STATIC_LIBS=TRUE
