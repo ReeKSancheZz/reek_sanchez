@@ -1,0 +1,58 @@
+
+name: Build Dead Space 2 server (Windows x64)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'server/**'
+      - '.gitmodules'
+      - '.github/workflows/windows-build.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - name: Checkout source and submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Install OpenSSL
+        shell: pwsh
+        run: vcpkg install openssl:x64-windows-static-md
+
+      - name: Configure CMake
+        shell: pwsh
+        run: >
+          cmake -S server -B build-win
+          -A x64
+          -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
+          -DVCPKG_TARGET_TRIPLET=x64-windows-static-md
+          -DOPENSSL_USE_STATIC_LIBS=TRUE
+          -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDLL
+
+      - name: Build Release
+        shell: pwsh
+        run: cmake --build build-win --config Release --parallel
+
+      - name: Stage package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path package | Out-Null
+          Copy-Item build-win/Release/ds2-server.exe package/
+          Copy-Item server/config.example.ini package/config.ini
+          Copy-Item server/START_SERVER.bat package/
+          Copy-Item server/README-WINDOWS.txt package/README.txt
+          Compress-Archive -Path package/* -DestinationPath ds2-server-windows-x64.zip -Force
+
+      - name: Upload Windows package
+        uses: actions/upload-artifact@v4
+        with:
+          name: ds2-server-windows-x64
+          path: ds2-server-windows-x64.zip
+          if-no-files-found: error
